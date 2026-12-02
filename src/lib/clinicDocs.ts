@@ -20,6 +20,8 @@ export type DocClinic = {
 export type DocPatient = {
   name: string;
   cedula?: string | null;
+  /** Nombre del documento propio del paciente (Cédula, RUT, DNI…); si falta se usa el de la clínica. */
+  docLabel?: string | null;
   hc?: string | null;
   birthDate?: string | null;
   sex?: string | null;
@@ -151,7 +153,7 @@ function patientBox(p: DocPatient): string {
   return `
   <div class="pbox">
     <div><span>Paciente</span><b>${esc(p.name)}</b></div>
-    <div><span>${esc(docName())}</span><b>${esc(p.cedula || '—')}</b></div>
+    <div><span>${esc(p.docLabel || docName())}</span><b>${esc(p.cedula || '—')}</b></div>
     <div><span>HC N.º</span><b>${esc(p.hc || '—')}</b></div>
     <div><span>Edad / Sexo</span><b>${esc(ageSex(p))}</b></div>
   </div>`;

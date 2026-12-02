@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { getSupabase } from '@/lib/supabase/client';
 import { useAuth } from '@/components/AuthProvider';
 import type { DocClinic, DocPatient } from '@/lib/clinicDocs';
+import { getCountry } from '@/lib/countries';
 
 /**
  * Datos reales de la clínica y del paciente para los documentos imprimibles.
@@ -28,7 +29,7 @@ export function useDocContext(patientId: string): { clinic: DocClinic; patient: 
           : Promise.resolve({ data: null }),
         sb
           .from('patients')
-          .select('first_name, last_name, cedula, birth_date, sex, allergies, hc_number, hc')
+          .select('first_name, last_name, cedula, id_country, id_type, birth_date, sex, allergies, history_number')
           .eq('id', patientId)
           .maybeSingle(),
       ]);
@@ -50,14 +51,15 @@ export function useDocContext(patientId: string): { clinic: DocClinic; patient: 
         birth_date: string | null;
         sex: string | null;
         allergies: string | null;
-        hc_number?: string | null;
-        hc?: string | null;
+        id_country?: string | null;
+        id_type?: string | null;
+        history_number?: string | null;
       } | null;
 
-      const hc =
-        (pd?.hc_number && String(pd.hc_number)) ||
-        (pd?.hc && String(pd.hc)) ||
-        (patientId ? patientId.replace(/\D/g, '').slice(-4).padStart(4, '0') : null);
+      // N.º de historia clínica real; si el paciente no lo tiene, queda en blanco (antes se inventaba uno con dígitos del id).
+      const hc = pd?.history_number ? String(pd.history_number) : null;
+      const idDocs = getCountry(pd?.id_country).docs;
+      const docLabel = idDocs.find((d) => d.code === pd?.id_type)?.label;
 
       setCtx({
         clinic: {
@@ -73,7 +75,8 @@ export function useDocContext(patientId: string): { clinic: DocClinic; patient: 
         patient: {
           name: pd ? `${pd.first_name} ${pd.last_name}`.trim() : 'Paciente',
           cedula: pd?.cedula,
-          hc: hc || null,
+          docLabel,
+          hc,
           birthDate: pd?.birth_date,
           sex: pd?.sex,
           allergies: pd?.allergies,

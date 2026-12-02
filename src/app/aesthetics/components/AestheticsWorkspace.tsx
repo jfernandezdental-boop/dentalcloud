@@ -71,7 +71,7 @@ export default function AestheticsWorkspace() {
       // 2) Fallback: select directo (RLS filtra por clínica)
       let q = getSupabase()
         .from('patients')
-        .select('id, first_name, last_name, full_name, name, nombres, apellidos, cedula, document')
+        .select('id, first_name, last_name, cedula')
         .order('created_at', { ascending: false })
         .limit(300);
       if (user?.clinicId) {

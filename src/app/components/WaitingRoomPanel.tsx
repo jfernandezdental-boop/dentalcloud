@@ -53,27 +53,13 @@ export default function WaitingRoomPanel() {
     setLoading(true);
     const day = todayISO();
     const sb = getSupabase();
-    // Preferimos start_time/date locales; fallback a starts_at
-    let { data, error } = await sb
+    const { data, error } = await sb
       .from('appointments')
-      .select('id, status, start_time, starts_at, procedure, type, notes, patients(first_name, last_name, full_name), doctors(full_name, name)')
+      .select('id, status, start_time, procedure, notes, guest_name, patients(first_name, last_name), doctors(full_name)')
       .eq('clinic_id', user.clinicId)
       .eq('date', day)
       .order('start_time', { ascending: true })
       .limit(40);
-
-    if (error) {
-      const r2 = await sb
-        .from('appointments')
-        .select('id, status, starts_at, procedure, type, notes, patient_name, doctor_name')
-        .eq('clinic_id', user.clinicId)
-        .gte('starts_at', `${day}T00:00:00`)
-        .lte('starts_at', `${day}T23:59:59`)
-        .order('starts_at', { ascending: true })
-        .limit(40);
-      data = r2.data as typeof data;
-      error = r2.error;
-    }
 
     if (error || !data) {
       setRows([]);
@@ -88,7 +74,7 @@ export default function WaitingRoomPanel() {
         (pat
           ? String(pat.full_name || [pat.first_name, pat.last_name].filter(Boolean).join(' '))
           : '') ||
-        String(a.patient_name || 'Paciente');
+        String(a.guest_name || 'Paciente');
       const doctor =
         (doc ? String(doc.full_name || doc.name || '') : '') || String(a.doctor_name || '—');
       const slotRaw = String(a.start_time || a.starts_at || '');

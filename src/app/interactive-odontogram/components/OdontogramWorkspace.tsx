@@ -97,14 +97,14 @@ export default function OdontogramWorkspace() {
       const sb = getSupabase();
       let q = sb
         .from('patients')
-        .select('id, first_name, last_name, full_name, cedula, document, chart_number, hc')
+        .select('id, first_name, last_name, cedula, history_number')
         .order('created_at', { ascending: false })
         .limit(300);
       q = q.eq('clinic_id', user.clinicId);
       const { data: rows, error } = await q;
       if (!alive) return;
       if (error) {
-        const r2 = await sb.from('patients').select('id, first_name, last_name, full_name, cedula').order('created_at', { ascending: false }).limit(300);
+        const r2 = await sb.from('patients').select('id, first_name, last_name, cedula').order('created_at', { ascending: false }).limit(300);
         if (!alive) return;
         setPatients(
           ((r2.data as Record<string, unknown>[]) || []).map((p) => ({
@@ -117,7 +117,7 @@ export default function OdontogramWorkspace() {
           ((rows as Record<string, unknown>[]) || []).map((p) => ({
             id: String(p.id),
             label: patientLabel(p),
-            hc: String(p.chart_number || p.hc || ''),
+            hc: String(p.history_number || ''),
           })),
         );
       }
