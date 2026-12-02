@@ -1,4 +1,5 @@
 'use client';
+import { matchesQuery } from '@/lib/searchText';
 import { docName } from '@/lib/countries';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Modal from '@/components/ui/Modal';
@@ -148,8 +149,7 @@ export default function RealAgenda() {
   }
 
   const filteredPatients = useMemo(() => {
-    const q = pq.trim().toLowerCase();
-    const list = q ? patients.filter((p) => `${p.first_name} ${p.last_name} ${p.cedula || ''}`.toLowerCase().includes(q)) : patients;
+    const list = pq.trim() ? patients.filter((p) => matchesQuery(pq, `${p.first_name} ${p.last_name}`, p.cedula)) : patients;
     return list.slice(0, 50);
   }, [patients, pq]);
 

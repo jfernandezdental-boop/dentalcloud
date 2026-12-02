@@ -1,4 +1,5 @@
 'use client';
+import { matchesQuery } from '@/lib/searchText';
 import { docName } from '@/lib/countries';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -80,15 +81,10 @@ export default function NewAppointmentModal({
   const duration = watch('duration');
   const patientId = watch('patientId');
 
-  const filteredPatients = useMemo(() => {
-    const q = pq.trim().toLowerCase();
-    if (!q) return patients;
-    return patients.filter(
-      (p) =>
-        p.name.toLowerCase().includes(q) ||
-        String(p.cedula || '').includes(q),
-    );
-  }, [pq, patients]);
+  const filteredPatients = useMemo(
+    () => patients.filter((p) => matchesQuery(pq, p.name, p.cedula)),
+    [pq, patients],
+  );
 
   const selectedPatient = patients.find((p) => p.id === patientId);
 

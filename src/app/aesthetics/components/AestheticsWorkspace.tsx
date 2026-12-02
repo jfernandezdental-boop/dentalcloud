@@ -1,4 +1,5 @@
 'use client';
+import { matchesQuery } from '@/lib/searchText';
 import { docName } from '@/lib/countries';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Icon from '@/components/ui/AppIcon';
@@ -93,16 +94,10 @@ export default function AestheticsWorkspace() {
     void load();
   }, [authLoading, load]);
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return patients;
-    return patients.filter(
-      (p) =>
-        p.fullName.toLowerCase().includes(q) ||
-        p.document.toLowerCase().includes(q) ||
-        p.label.toLowerCase().includes(q),
-    );
-  }, [patients, query]);
+  const filtered = useMemo(
+    () => patients.filter((p) => matchesQuery(query, `${p.fullName} ${p.label}`, p.document)),
+    [patients, query],
+  );
 
   const selected = patients.find((p) => p.id === patientId) || null;
 

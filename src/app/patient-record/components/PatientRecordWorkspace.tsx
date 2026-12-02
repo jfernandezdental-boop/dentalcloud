@@ -1,4 +1,5 @@
 'use client';
+import { matchesQuery } from '@/lib/searchText';
 import { getActiveCountry, primaryDoc, validateDocument } from '@/lib/countries';
 import { money as moneyActive } from '@/lib/countries';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -197,17 +198,13 @@ export default function PatientRecordWorkspace() {
     };
   }, [selectedId]);
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return patients;
-    return patients.filter(
-      (p) =>
-        p.fullName.toLowerCase().includes(q) ||
-        p.document.includes(q) ||
-        p.phone.includes(q) ||
-        p.email.toLowerCase().includes(q),
-    );
-  }, [patients, query]);
+  const filtered = useMemo(
+    () =>
+      patients.filter((p) =>
+        matchesQuery(query, `${p.fullName} ${p.phone} ${p.email} ${p.hcNumber || ''}`, p.document),
+      ),
+    [patients, query],
+  );
 
   const selected = patients.find((p) => p.id === selectedId) || null;
 

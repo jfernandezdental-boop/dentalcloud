@@ -1,5 +1,6 @@
 'use client';
-import { docName, getActiveCountry, primaryDoc, validateDocument } from '@/lib/countries';
+import { matchesQuery } from '@/lib/searchText';
+import { docName, getActiveCountry, getCountry, primaryDoc, validateDocument } from '@/lib/countries';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import AppLayout from '@/components/AppLayout';
 import Badge from '@/components/ui/Badge';
@@ -47,6 +48,11 @@ export default function ProformasPage() {
   const [paid, setPaid] = useState('0');
   const [guestName, setGuestName] = useState('');
   const [guestPhone, setGuestPhone] = useState('');
+  // Autocompletado del nombre de referencia: pacientes registrados y referencias anteriores
+  type Sugg = { key: string; kind: 'patient' | 'guest'; name: string; doc?: string | null; phone?: string | null; id?: string };
+  const [linked, setLinked] = useState<{ id: string; name: string } | null>(null);
+  const [suggestions, setSuggestions] = useState<Sugg[]>([]);
+  const [showSugg, setShowSugg] = useState(false);
   const [lines, setLines] = useState<Line[]>([blank()]);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState('');
@@ -111,7 +117,45 @@ export default function ProformasPage() {
     return catalog.filter((p) => p.name.toLowerCase().includes(q)).slice(0, 12);
   }, [catalog, procQuery]);
 
+  useEffect(() => {
+    const clinicId = user?.clinicId;
+    const q = guestName.trim().replace(/[,()%*\\]/g, ' ').trim();
+    if (!editing || linked || !clinicId || q.length < 2) {
+      setSuggestions([]);
+      return;
+    }
+    let alive = true;
+    const t = setTimeout(async () => {
+      let query = getSupabase().from('patients').select('id, first_name, last_name, cedula, phone').eq('clinic_id', clinicId).eq('active', true).limit(6);
+      q.split(/\s+/).slice(0, 3).forEach((tok) => {
+        query = query.or(`first_name.ilike.%${tok}%,last_name.ilike.%${tok}%,cedula.ilike.%${tok}%`);
+      });
+      const { data } = await query;
+      if (!alive) return;
+      const pats: Sugg[] = ((data as { id: string; first_name: string; last_name: string; cedula: string | null; phone: string | null }[]) || []).map((p) => ({
+        key: `p-${p.id}`, kind: 'patient', id: p.id, name: `${p.first_name} ${p.last_name}`.trim(), doc: p.cedula, phone: p.phone,
+      }));
+      const seen = new Set<string>();
+      const guests: Sugg[] = (rows || [])
+        .filter((b) => b.guest_name && matchesQuery(q, b.guest_name))
+        .filter((b) => { const k = String(b.guest_name).toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; })
+        .slice(0, 3)
+        .map((b) => ({ key: `g-${b.id}`, kind: 'guest' as const, name: String(b.guest_name), phone: b.guest_phone }));
+      setSuggestions([...pats, ...guests]);
+    }, 250);
+    return () => { alive = false; clearTimeout(t); };
+  }, [guestName, linked, editing, user?.clinicId, rows]);
+
+  function pickSuggestion(s: Sugg) {
+    setGuestName(s.name);
+    if (s.phone && !guestPhone.trim()) setGuestPhone(s.phone);
+    setLinked(s.kind === 'patient' && s.id ? { id: s.id, name: s.name } : null);
+    setSuggestions([]);
+    setShowSugg(false);
+  }
+
   function openNew() {
+    setLinked(null);
     setEditing({ id: null, code: `PRF-${new Date().getFullYear()}-${String(Date.now()).slice(-6)}` });
     setDate(today());
     setStatus('Borrador');
@@ -124,6 +168,7 @@ export default function ProformasPage() {
   }
 
   function openEdit(b: Budget) {
+    setLinked(null);
     setEditing({ id: b.id, code: b.code });
     setDate(b.date || today());
     setStatus(b.status || 'Borrador');
@@ -178,12 +223,13 @@ export default function ProformasPage() {
       date: date || today(),
       status,
       paid: Number(paid) || 0,
-      patient_id: null,
+      // Si se eligió un paciente registrado, la proforma queda vinculada a él (sin nombre de referencia suelto)
+      patient_id: linked?.id ?? null,
       clinic_id: user.clinicId,
       code: editing.code,
     };
-    header.guest_name = guestName.trim() || null;
-    header.guest_phone = guestPhone.trim() || null;
+    header.guest_name = linked ? null : guestName.trim() || null;
+    header.guest_phone = linked ? null : guestPhone.trim() || null;
 
     let budgetId = editing.id;
     let err: string | null = null;
@@ -191,6 +237,7 @@ export default function ProformasPage() {
     // Al editar NO se reenvían patient_id, clinic_id ni code: antes, cada edición ponía patient_id en null
     // y desvinculaba al paciente de una proforma ya aceptada.
     const { patient_id: _pid, clinic_id: _cid, code: _code, ...updateHeader } = header;
+    if (linked) updateHeader.patient_id = linked.id;
 
     if (budgetId) {
       let up = await sb.from('budgets').update(updateHeader).eq('id', budgetId);
@@ -424,9 +471,43 @@ export default function ProformasPage() {
                 {STATUSES.map((s) => <option key={s}>{s}</option>)}
               </select>
             </Field>
-            <Field label="Abonado ($)"><input type="number" min="0" step="0.01" className={fld} value={paid} onChange={(e) => setPaid(e.target.value)} /></Field>
+            <Field label={`Abonado (${getCountry(user?.clinicCountry).currency})`}><input type="number" min="0" step="0.01" className={fld} value={paid} onChange={(e) => setPaid(e.target.value)} /></Field>
             <Field label="Nombre de referencia (opcional)" className="sm:col-span-2">
-              <input className={fld} value={guestName} onChange={(e) => setGuestName(e.target.value)} placeholder="Ej. Juan Pérez (no registrado)" />
+              <div className="relative">
+                <input
+                  className={fld}
+                  value={guestName}
+                  autoComplete="off"
+                  onChange={(e) => { setGuestName(e.target.value); setLinked(null); setShowSugg(true); }}
+                  onFocus={() => setShowSugg(true)}
+                  onBlur={() => setTimeout(() => setShowSugg(false), 150)}
+                  placeholder="Escribe un nombre o documento para buscar pacientes…"
+                />
+                {showSugg && suggestions.length > 0 && (
+                  <ul className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-lg border border-border bg-card py-1 shadow-lg">
+                    {suggestions.map((s) => (
+                      <li key={s.key}>
+                        <button
+                          type="button"
+                          className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-muted"
+                          onMouseDown={(e) => { e.preventDefault(); pickSuggestion(s); }}
+                        >
+                          <span className="font-medium">{s.name}</span>
+                          <span className="text-xs text-muted-foreground">
+                            {s.kind === 'patient' ? `Paciente · ${s.doc || 'sin documento'}` : 'Referencia anterior'}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              {linked && (
+                <p className="mt-1 text-xs text-primary">
+                  Vinculada al paciente registrado: {linked.name}{' '}
+                  <button type="button" className="underline" onClick={() => setLinked(null)}>quitar</button>
+                </p>
+              )}
             </Field>
             <Field label="Teléfono (opcional)">
               <input className={fld} value={guestPhone} onChange={(e) => setGuestPhone(e.target.value)} />
