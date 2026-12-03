@@ -29,6 +29,7 @@ const CLINIC_OPS = [
   '/doctor-agenda',
   '/patient-record',
   '/interactive-odontogram',
+  '/odontograma-3d',
   '/billing-statements',
   '/inventory-restock',
 ];

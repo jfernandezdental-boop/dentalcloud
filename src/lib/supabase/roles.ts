@@ -18,6 +18,7 @@ export const ROUTE_ACCESS: Record<string, AppRole[]> = {
   '/patient-record': ['super_admin', 'admin', 'doctor', 'receptionist'],
   '/proformas': ['super_admin', 'admin', 'doctor', 'receptionist'],
   '/interactive-odontogram': ['super_admin', 'admin', 'doctor'],
+  '/odontograma-3d': ['super_admin', 'admin', 'doctor'],
   '/aesthetics': ['super_admin', 'admin', 'doctor', 'receptionist'],
   '/billing-statements': ['super_admin', 'admin', 'receptionist'],
   '/inventory-restock': ['super_admin', 'admin', 'staff'],

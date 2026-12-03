@@ -21,6 +21,7 @@ const baseItems: NavItem[] = [
   { id: 'nav-patient', label: 'Ficha del paciente', href: '/patient-record', icon: 'UserCircleIcon' },
   { id: 'nav-proformas', label: 'Proformas', href: '/proformas', icon: 'DocumentTextIcon' },
   { id: 'nav-odontogram', label: 'Odontograma', href: '/interactive-odontogram', icon: 'PuzzlePieceIcon' },
+  { id: 'nav-odontogram-3d', label: 'Odontograma 3D', href: '/odontograma-3d', icon: 'CubeTransparentIcon' },
   { id: 'nav-aesthetics', label: 'Estética facial', href: '/aesthetics', icon: 'SparklesIcon' },
   { id: 'nav-billing', label: 'Facturacion', href: '/billing-statements', icon: 'ReceiptPercentIcon' },
   { id: 'nav-inventory', label: 'Inventario', href: '/inventory-restock', icon: 'CubeIcon' },

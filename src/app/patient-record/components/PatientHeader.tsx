@@ -63,6 +63,13 @@ export default function PatientHeader() {
             Abrir odontograma
           </Link>
           <Link
+            href="/odontograma-3d"
+            className="inline-flex items-center gap-2 rounded-lg border border-input bg-card px-4 py-2.5 text-sm font-semibold transition-all hover:bg-muted active:scale-95"
+          >
+            <Icon name="CubeTransparentIcon" size={16} />
+            Odontograma 3D
+          </Link>
+          <Link
             href="/doctor-agenda"
             className="inline-flex items-center gap-2 rounded-lg border border-input bg-card px-4 py-2.5 text-sm font-semibold transition-all hover:bg-muted active:scale-95"
           >
