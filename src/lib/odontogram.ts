@@ -1,6 +1,6 @@
 import { money as moneyActive } from '@/lib/countries';
 export type ToolId =
-  | 'caries' |'obturado' |'sellante-necesario' |'sellante-realizado' |'extraccion-indicada' |'perdida-caries' |'perdida-otra' |'endodoncia-por-realizar' |'endodoncia-realizada' |'protesis-fija-indicada' |'protesis-fija-realizada' |'protesis-removible-indicada' |'protesis-removible-realizada' |'protesis-total-indicada' |'protesis-total-realizada' |'corona-indicada' |'corona-realizada' |'ausente' |'borrar';
+  | 'caries' |'obturado' |'sellante-necesario' |'sellante-realizado' |'extraccion-indicada' |'perdida-caries' |'perdida-otra' |'endodoncia-por-realizar' |'endodoncia-realizada' |'protesis-fija-indicada' |'protesis-fija-realizada' |'protesis-removible-indicada' |'protesis-removible-realizada' |'protesis-total-indicada' |'protesis-total-realizada' |'corona-indicada' |'corona-realizada' |'implante' |'brackets' |'ausente' |'borrar';
 
 export type ToolKind = 'surface' | 'tooth';
 export type ToolColor = 'red' | 'blue' | 'dark' | 'none';
@@ -32,6 +32,9 @@ export const tools: ToolDef[] = [
   { id: 'protesis-total-realizada', label: 'Prótesis total realizada', kind: 'tooth', color: 'blue' },
   { id: 'corona-indicada', label: 'Corona indicada', kind: 'tooth', color: 'red', price: 260 },
   { id: 'corona-realizada', label: 'Corona realizada', kind: 'tooth', color: 'blue' },
+  // Sin precio de referencia: se cotiza desde el catálogo de procedimientos de la clínica
+  { id: 'implante', label: 'Implante', kind: 'tooth', color: 'blue' },
+  { id: 'brackets', label: 'Brackets (ortodoncia)', kind: 'tooth', color: 'blue' },
   { id: 'ausente', label: 'Ausente', kind: 'tooth', color: 'dark' },
   { id: 'borrar', label: 'Borrar', kind: 'tooth', color: 'none' },
 ];
@@ -128,7 +131,7 @@ const exclusiveGroups: ToolId[][] = [
   ['protesis-fija-indicada', 'protesis-fija-realizada'],
   ['protesis-removible-indicada', 'protesis-removible-realizada'],
   ['protesis-total-indicada', 'protesis-total-realizada'],
-  ['extraccion-indicada', 'perdida-caries', 'perdida-otra', 'ausente'],
+  ['extraccion-indicada', 'perdida-caries', 'perdida-otra', 'ausente', 'implante'],
 ];
 
 const isEmptyTooth = (t: ToothState) =>

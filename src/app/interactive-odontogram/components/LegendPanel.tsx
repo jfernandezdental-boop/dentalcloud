@@ -19,6 +19,8 @@ const items: { id: string; tool: ToolId; label: string }[] = [
   { id: 'lg-pr-r', tool: 'protesis-removible-realizada', label: 'Prótesis removible realizada' },
   { id: 'lg-pt-r', tool: 'protesis-total-realizada', label: 'Prótesis total realizada' },
   { id: 'lg-cor-r', tool: 'corona-realizada', label: 'Corona realizada' },
+  { id: 'lg-imp', tool: 'implante', label: 'Implante' },
+  { id: 'lg-brk', tool: 'brackets', label: 'Brackets (ortodoncia)' },
   { id: 'lg-perd-o', tool: 'perdida-otra', label: 'Pérdida (otra causa)' },
   { id: 'lg-aus', tool: 'ausente', label: 'Ausente' },
 ];

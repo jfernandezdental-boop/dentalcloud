@@ -36,6 +36,8 @@ const TOOTH_TOOLS: ToolId[] = [
   'endodoncia-por-realizar',
   'endodoncia-realizada',
   'extraccion-indicada',
+  'implante',
+  'brackets',
   'ausente',
 ];
 
@@ -73,7 +75,7 @@ function AiSuggestions({ chart }: { chart: ChartState }) {
 
   return (
     <div className="rounded-xl border border-primary/20 bg-primary/5 p-3">
-      <p className="mb-2 text-xs font-bold uppercase tracking-wide text-primary">Sugerencias IA</p>
+      <p className="mb-2 text-xs font-bold uppercase tracking-wide text-primary">Sugerencias automáticas</p>
       <ul className="space-y-1.5">
         {suggestions.map((s, i) => (
           <li key={i} className="text-xs leading-relaxed text-foreground/90">
@@ -82,7 +84,7 @@ function AiSuggestions({ chart }: { chart: ChartState }) {
         ))}
       </ul>
       <p className="mt-2 text-[10px] text-muted-foreground">
-        Análisis basado en hallazgos del odontograma. No sustituye criterio clínico.
+        Reglas sobre los hallazgos del odontograma (no usa inteligencia artificial externa). No sustituye criterio clínico.
       </p>
     </div>
   );

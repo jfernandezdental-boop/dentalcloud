@@ -47,6 +47,10 @@ export default function ToolGlyph({ id, size = 16 }: ToolGlyphProps) {
       return <svg {...common}><circle cx="8" cy="8" r="2.6" fill={red} /></svg>;
     case 'corona-realizada':
       return <svg {...common}><circle cx="8" cy="8" r="2.6" fill={dark} /></svg>;
+    case 'implante':
+      return <svg {...common}><circle cx="8" cy="8" r="5" fill="none" stroke={blue} strokeWidth="1.5" /><path d="M8 5v6M5.8 6.6h4.4M5.8 9.4h4.4" stroke={blue} strokeWidth="1" strokeLinecap="round" /></svg>;
+    case 'brackets':
+      return <svg {...common}><path d="M1 8h14" stroke={dark} strokeWidth="1.2" /><rect x="4.5" y="4.5" width="7" height="7" rx="1.5" fill="none" stroke={dark} strokeWidth="1.5" /><path d="M8 4.5v7" stroke={dark} strokeWidth="1" /></svg>;
     case 'ausente':
       return <svg {...common}><text x="8" y="12.5" textAnchor="middle" fontSize="12" fontWeight="800" fill="currentColor">A</text></svg>;
     case 'borrar':

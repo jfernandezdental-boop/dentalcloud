@@ -14,6 +14,7 @@ import RealClinicalHistoryTab from './tabs/RealClinicalHistoryTab';
 import RealPrescriptionsTab from './tabs/RealPrescriptionsTab';
 import RealHistoryTab from './tabs/RealHistoryTab';
 import RealAestheticsTab from './tabs/RealAestheticsTab';
+import RealOdontogramTab from './tabs/RealOdontogramTab';
 import EmptyState from '@/components/ui/EmptyState';
 import { useAuth } from '@/components/AuthProvider';
 import type { PatientListItem } from './PatientListPanel';
@@ -22,6 +23,7 @@ const tabs = [
   { id: 'pt-profile', key: 'profile', label: 'Datos del paciente', icon: 'IdentificationIcon' },
   { id: 'pt-hc', key: 'hc', label: 'Historia clinica MSP', icon: 'ClipboardDocumentListIcon' },
   { id: 'pt-hist', key: 'hist', label: 'Historial', icon: 'ClockIcon' },
+  { id: 'pt-odo', key: 'odo', label: 'Odontograma', icon: 'PuzzlePieceIcon' },
   { id: 'pt-bud', key: 'bud', label: 'Presupuestos', icon: 'DocumentTextIcon' },
   { id: 'pt-rx', key: 'rx', label: 'Recetario', icon: 'BeakerIcon' },
   { id: 'pt-img', key: 'img', label: 'Radiografias', icon: 'PhotoIcon' },
@@ -72,6 +74,7 @@ export default function PatientTabs({
         {active === 'profile' && <ProfileTab patient={patient} onSaved={onProfileSaved} />}
         {active === 'hc' && (demo ? <ClinicalHistoryTab /> : <RealClinicalHistoryTab patientId={patient.id} />)}
         {active === 'hist' && (demo ? <TreatmentHistoryTab /> : <RealHistoryTab patientId={patient.id} />)}
+        {active === 'odo' && <RealOdontogramTab patientId={patient.id} />}
         {active === 'bud' && (demo ? <BudgetsTab /> : <RealBudgetsTab patientId={patient.id} />)}
         {active === 'rx' && (demo ? <PrescriptionsTab /> : <RealPrescriptionsTab patientId={patient.id} />)}
         {active === 'img' && (demo ? <XraysTab /> : pending('Radiografías'))}

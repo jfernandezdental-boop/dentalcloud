@@ -90,6 +90,19 @@ function ToothComponent({ number, state, size, selected, onApply, onHover }: Too
           {has('protesis-removible-realizada') && <path d="M0 20H40" stroke={dark} strokeWidth="2.2" strokeDasharray="2 3" />}
           {has('protesis-total-indicada') && <path d="M0 16H40M0 24H40" stroke={red} strokeWidth="2.4" />}
           {has('protesis-total-realizada') && <path d="M0 16H40M0 24H40" stroke={dark} strokeWidth="2.4" />}
+          {has('implante') && (
+            <g>
+              <circle cx="20" cy="20" r="11" fill="none" stroke={blue} strokeWidth="2.6" />
+              <path d="M20 14V26M15.5 17.5H24.5M15.5 22.5H24.5" stroke={blue} strokeWidth="1.6" strokeLinecap="round" />
+            </g>
+          )}
+          {has('brackets') && (
+            <g>
+              <path d="M0 20H40" stroke={dark} strokeWidth="1.6" />
+              <rect x="13" y="13" width="14" height="14" rx="2.5" fill="none" stroke={dark} strokeWidth="2.2" />
+              <path d="M20 13V27" stroke={dark} strokeWidth="1.4" />
+            </g>
+          )}
           {has('ausente') && <text x="20" y="28" textAnchor="middle" fontSize="26" fontWeight="800" fill={dark}>A</text>}
         </g>
       </svg>
