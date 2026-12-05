@@ -11,7 +11,6 @@ import {
   DEMO_TEETH,
   STATUS_COLORS,
   STATUS_LABELS,
-  STATUS_ORDER,
   sanitizeTeeth,
   summarizeTeeth,
   teethEqual,
@@ -212,7 +211,6 @@ export default function Odontogram3DWorkspace() {
   }
 
   const summary = summarizeTeeth(teeth);
-  const currentStatus: ToothStatus = (selected && teeth[selected]) || 'healthy';
   const canEdit = !readOnly && (demo || !!patientId);
 
   return (
@@ -288,39 +286,13 @@ export default function Odontogram3DWorkspace() {
         </div>
       ) : (
         <>
-          <ClinicalDentalViewerLazy teeth={teeth} selected={selected} onSelect={setSelected} />
-
-          <div className="rounded-xl border bg-card p-4">
-            <div className="mb-3 text-sm">
-              {selected ? (
-                <>
-                  <span className="font-semibold">Pieza {selected}</span>
-                  <span className="mx-2 text-muted-foreground">|</span>
-                  <span className="font-medium text-primary">{STATUS_LABELS[currentStatus]}</span>
-                </>
-              ) : (
-                <span className="text-muted-foreground">Haz clic en una pieza para cambiar su estado</span>
-              )}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {STATUS_ORDER.map((status) => (
-                <button
-                  key={status}
-                  type="button"
-                  disabled={!selected || !canEdit}
-                  onClick={() => changeStatus(status)}
-                  className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs transition disabled:cursor-not-allowed disabled:opacity-50 ${
-                    selected && currentStatus === status
-                      ? 'border-primary bg-primary text-primary-foreground'
-                      : 'bg-card hover:bg-muted'
-                  }`}
-                >
-                  <span className="h-3 w-3 rounded-full border border-slate-300" style={{ background: STATUS_COLORS[status] }} />
-                  {STATUS_LABELS[status]}
-                </button>
-              ))}
-            </div>
-          </div>
+          <ClinicalDentalViewerLazy
+            teeth={teeth}
+            selected={selected}
+            onSelect={setSelected}
+            canEdit={canEdit}
+            onStatusChange={changeStatus}
+          />
 
           <div className="grid gap-4 md:grid-cols-2">
             <div className="rounded-xl border bg-card p-4">
