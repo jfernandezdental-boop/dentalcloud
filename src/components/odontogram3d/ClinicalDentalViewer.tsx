@@ -1,28 +1,235 @@
 'use client';
-import React, { Suspense, useEffect, useLayoutEffect, useMemo, useState } from 'react';
-import { Canvas, ThreeEvent } from '@react-three/fiber';
-import { Html, OrbitControls, useCursor, useGLTF } from '@react-three/drei';
+import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { Canvas } from '@react-three/fiber';
+import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import {
-  LOWER_FDI,
   STATUS_COLORS,
-  UPPER_FDI,
-  fdiFromName,
+  STATUS_LABELS,
+  STATUS_ORDER,
+  toothDescription,
   type TeethState,
   type ToothStatus,
 } from '@/lib/odontogram3d';
+import AnatomicalArch from './AnatomicalArch';
+import { GlbArch, MODEL_URL, SceneBoundary } from './GlbArch';
+import { CameraRig, Lights, VIEWS, VIEW_ORDER, type ControlsRef, type RigApi, type ViewKey } from './viewerCamera';
+import { BarButton, Icon, RailButton, focusRing } from './viewerControls';
 
-/** Modelo anatómico opcional: un .glb cuyas mallas se llamen por su número FDI ("16", "Tooth_16"…). */
-export const MODEL_URL = '/models/odontograma.glb';
-
-type Props = {
+export type DentalViewerProps = {
   teeth: TeethState;
   selected: string | null;
   onSelect: (fdi: string | null) => void;
+  canEdit?: boolean;
+  onStatusChange?: (status: ToothStatus) => void;
 };
 
-const SELECTED_COLOR = '#2563eb';
-const SELECTED_EMISSIVE = '#1d4ed8';
+type Props = Pick<DentalViewerProps, 'teeth' | 'selected' | 'onSelect'>;
+
+export default function ClinicalDentalViewer({ teeth, selected, onSelect, canEdit = false, onStatusChange }: DentalViewerProps) {
+  const model = useModelAvailable(MODEL_URL);
+  const procedural = model === 'no';
+
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const glRef = useRef<THREE.WebGLRenderer | null>(null);
+  const controlsRef = useRef<ControlsRef | null>(null);
+  const rigRef = useRef<RigApi | null>(null);
+
+  const [view, setView] = useState<ViewKey>('threeQuarter');
+  const [autoRotate, setAutoRotate] = useState(false);
+  const [onlyFindings, setOnlyFindings] = useState(false);
+  const [light, setLight] = useState(1);
+  const [fullscreen, setFullscreen] = useState(false);
+
+  const show = procedural ? VIEWS[view].show : 'both';
+  const currentStatus: ToothStatus = (selected && teeth[selected]) || 'healthy';
+  const findings = Object.keys(teeth).length;
+
+  useEffect(() => {
+    const onChange = () => setFullscreen(document.fullscreenElement === wrapRef.current);
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, []);
+
+  const goToView = useCallback(
+    (key: ViewKey) => {
+      setView(key);
+      setAutoRotate(false);
+      const v = VIEWS[key];
+      rigRef.current?.goTo(v.pos, procedural ? v.tgt : [0, 0, 0]);
+    },
+    [procedural],
+  );
+
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void wrapRef.current?.requestFullscreen?.();
+  };
+
+  /** Guarda la vista actual como PNG con el mismo fondo oscuro del visor. */
+  const capture = () => {
+    const src = glRef.current?.domElement;
+    if (!src) return;
+    const out = document.createElement('canvas');
+    out.width = src.width;
+    out.height = src.height;
+    const ctx = out.getContext('2d');
+    if (!ctx) return;
+    ctx.fillStyle = '#0a1020';
+    ctx.fillRect(0, 0, out.width, out.height);
+    ctx.drawImage(src, 0, 0);
+    const a = document.createElement('a');
+    a.href = out.toDataURL('image/png');
+    a.download = `odontograma-3d-${new Date().toISOString().slice(0, 10)}.png`;
+    a.click();
+  };
+
+  const arch = {
+    teeth,
+    selected,
+    onSelect,
+    showUpper: show !== 'lower',
+    showLower: show !== 'upper',
+    onlyFindings,
+  };
+
+  return (
+    <div
+      ref={wrapRef}
+      className={`relative w-full overflow-hidden rounded-xl border border-slate-800 text-slate-100 ${fullscreen ? 'h-screen rounded-none' : 'h-[620px]'}`}
+      style={{ background: 'radial-gradient(120% 90% at 50% 30%, #14233f 0%, #0a1020 55%, #060912 100%)' }}
+    >
+      <Canvas
+        camera={{ position: VIEWS.threeQuarter.pos, fov: 40 }}
+        dpr={[1, 2]}
+        gl={{ preserveDrawingBuffer: true, antialias: true }}
+        onCreated={({ gl }) => {
+          glRef.current = gl;
+        }}
+        onPointerMissed={() => onSelect(null)}
+      >
+        <Lights k={light} />
+        <Suspense fallback={null}>
+          {model === 'yes' && (
+            <SceneBoundary fallback={<AnatomicalArch {...arch} />}>
+              <GlbArch teeth={teeth} selected={selected} onSelect={onSelect} />
+            </SceneBoundary>
+          )}
+          {procedural && <AnatomicalArch {...arch} />}
+        </Suspense>
+
+        <CameraRig apiRef={rigRef} controlsRef={controlsRef} />
+        <OrbitControls
+          ref={controlsRef}
+          enablePan={false}
+          minDistance={4}
+          maxDistance={16}
+          target={VIEWS.threeQuarter.tgt}
+          autoRotate={autoRotate}
+          autoRotateSpeed={1.4}
+          onStart={() => rigRef.current?.cancel()}
+        />
+      </Canvas>
+
+      {/* Herramientas de vista (izquierda) */}
+      <div className="absolute left-3 top-3 flex flex-col gap-1 rounded-xl border border-white/10 bg-slate-900/70 p-1 backdrop-blur-md">
+        <RailButton icon="cube" label="Restablecer" onClick={() => goToView('threeQuarter')} />
+        <RailButton icon="rotate" label="Girar" active={autoRotate} onClick={() => setAutoRotate((v) => !v)} />
+        <RailButton icon="zoomIn" label="Acercar" onClick={() => rigRef.current?.zoom(0.78)} />
+        <RailButton icon="zoomOut" label="Alejar" onClick={() => rigRef.current?.zoom(1.28)} />
+        <RailButton icon="focus" label="Hallazgos" active={onlyFindings} onClick={() => setOnlyFindings((v) => !v)} />
+      </div>
+
+      {findings === 0 && (
+        <div className="pointer-events-none absolute right-3 top-3 rounded-lg border border-white/10 bg-slate-900/60 px-3 py-1.5 text-xs text-slate-300 backdrop-blur-md">
+          Todas las piezas figuran como sanas
+        </div>
+      )}
+
+      {/* Ficha de la pieza seleccionada */}
+      <div className="absolute inset-x-3 bottom-[52px] sm:left-[84px]">
+        <div className="rounded-xl border border-white/10 bg-slate-900/75 p-3 shadow-2xl backdrop-blur-md">
+          {selected ? (
+            <div className="flex flex-col gap-3 md:flex-row md:items-center">
+              <div className="flex min-w-0 items-center gap-3 md:w-[300px] md:shrink-0">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-sky-400/60 text-sky-300">
+                  <Icon name="tooth" className="h-7 w-7" />
+                </div>
+                <div className="min-w-0">
+                  <div className="truncate text-lg font-semibold leading-tight">
+                    Pieza {selected} <span className="text-slate-500">·</span>{' '}
+                    <span style={{ color: currentStatus === 'healthy' ? '#e2e8f0' : STATUS_COLORS[currentStatus] }}>
+                      {STATUS_LABELS[currentStatus]}
+                    </span>
+                  </div>
+                  <div className="truncate text-xs text-slate-400">{toothDescription(selected)}</div>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Estado de la pieza">
+                {STATUS_ORDER.map((status) => {
+                  const on = currentStatus === status;
+                  return (
+                    <button
+                      key={status}
+                      type="button"
+                      disabled={!canEdit || !onStatusChange}
+                      onClick={() => onStatusChange?.(status)}
+                      aria-pressed={on}
+                      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs transition disabled:cursor-not-allowed disabled:opacity-50 ${focusRing} ${
+                        on ? 'border-sky-400 bg-sky-500/20 text-white' : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
+                      }`}
+                    >
+                      <span className="h-2.5 w-2.5 rounded-full ring-1 ring-white/30" style={{ background: STATUS_COLORS[status] }} />
+                      {STATUS_LABELS[status]}
+                    </button>
+                  );
+                })}
+              </div>
+              {!canEdit && <span className="text-xs text-slate-500 md:ml-auto">Solo lectura</span>}
+            </div>
+          ) : (
+            <div className="text-sm text-slate-300">Haz clic en una pieza para ver su detalle y cambiar su estado.</div>
+          )}
+        </div>
+      </div>
+
+      {/* Barra inferior: vista, captura, pantalla completa, luz */}
+      <div className="absolute inset-x-0 bottom-0 flex h-11 items-center justify-between gap-3 border-t border-white/10 bg-slate-950/70 px-3 backdrop-blur-md">
+        <label className="flex items-center gap-2 text-xs text-slate-400">
+          Vista
+          <select
+            value={view}
+            onChange={(e) => goToView(e.target.value as ViewKey)}
+            className={`rounded-md border border-white/10 bg-slate-900 px-2 py-1 text-xs text-slate-100 ${focusRing}`}
+          >
+            {VIEW_ORDER.map((key) => (
+              <option key={key} value={key}>
+                {VIEWS[key].label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="flex items-center gap-1">
+          <BarButton icon="camera" label="Guardar imagen de la vista (PNG)" onClick={capture} />
+          <BarButton icon={fullscreen ? 'shrink' : 'expand'} label={fullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'} onClick={toggleFullscreen} />
+          <label className="ml-1 flex items-center gap-2 text-slate-400">
+            <Icon name="sun" className="h-4 w-4" />
+            <input
+              type="range"
+              min={0.5}
+              max={1.6}
+              step={0.05}
+              value={light}
+              onChange={(e) => setLight(Number(e.target.value))}
+              aria-label="Iluminación"
+              className="h-1 w-24 accent-sky-400"
+            />
+          </label>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function useModelAvailable(url: string): 'checking' | 'yes' | 'no' {
   const [state, setState] = useState<'checking' | 'yes' | 'no'>('checking');
@@ -39,196 +246,4 @@ function useModelAvailable(url: string): 'checking' | 'yes' | 'no' {
     };
   }, [url]);
   return state;
-}
-
-/** Busca el número FDI en la malla o en sus padres (algunos modelos nombran el grupo y no la malla). */
-function fdiOf(obj: THREE.Object3D | null): string | null {
-  for (let o = obj; o; o = o.parent) {
-    const f = fdiFromName(o.name || '');
-    if (f) return f;
-  }
-  return null;
-}
-
-function paint(materials: THREE.Material | THREE.Material[], status: ToothStatus, isSelected: boolean) {
-  (Array.isArray(materials) ? materials : [materials]).forEach((mat) => {
-    const m = mat as THREE.MeshStandardMaterial;
-    if (!m.color) return;
-    m.color.set(isSelected ? SELECTED_COLOR : STATUS_COLORS[status]);
-    if (m.emissive) {
-      m.emissive.set(isSelected ? SELECTED_EMISSIVE : '#000000');
-      m.emissiveIntensity = isSelected ? 0.5 : 0;
-    }
-    // Pieza ausente: translúcida, pero sigue siendo seleccionable para poder cambiarla
-    const ghost = status === 'missing' && !isSelected;
-    if (m.transparent !== ghost) {
-      m.transparent = ghost;
-      m.needsUpdate = true;
-    }
-    m.opacity = ghost ? 0.35 : 1;
-  });
-}
-
-/** Modelo anatómico (.glb). Si el archivo no trae piezas con número FDI, lanza error y se usa la arcada simplificada. */
-function GlbArch({ teeth, selected, onSelect }: Props) {
-  const { scene } = useGLTF(MODEL_URL);
-
-  const { root, meshes } = useMemo(() => {
-    const clone = scene.clone(true);
-    const list: { mesh: THREE.Mesh; fdi: string }[] = [];
-    clone.traverse((o) => {
-      const mesh = o as THREE.Mesh;
-      if (!mesh.isMesh) return;
-      mesh.material = Array.isArray(mesh.material) ? mesh.material.map((m) => m.clone()) : mesh.material.clone();
-      const fdi = fdiOf(mesh);
-      if (fdi) list.push({ mesh, fdi });
-    });
-    return { root: clone, meshes: list };
-  }, [scene]);
-
-  useLayoutEffect(() => {
-    meshes.forEach(({ mesh, fdi }) => paint(mesh.material, teeth[fdi] ?? 'healthy', fdi === selected));
-  }, [meshes, teeth, selected]);
-
-  const [hovered, setHovered] = useState(false);
-  useCursor(hovered);
-
-  // Sin piezas FDI el modelo no sirve: el error lo recoge SceneBoundary y se muestra la arcada simplificada
-  if (meshes.length === 0) throw new Error('El modelo 3D no tiene piezas con numeración FDI');
-
-  return (
-    <primitive
-      object={root}
-      scale={1.8}
-      position={[0, -0.3, 0]}
-      onClick={(e: ThreeEvent<MouseEvent>) => {
-        const fdi = fdiOf(e.object);
-        if (!fdi) return;
-        e.stopPropagation();
-        onSelect(fdi);
-      }}
-      onPointerOver={(e: ThreeEvent<PointerEvent>) => setHovered(!!fdiOf(e.object))}
-      onPointerOut={() => setHovered(false)}
-    />
-  );
-}
-
-function Tooth({
-  fdi,
-  position,
-  status,
-  selected,
-  onSelect,
-}: {
-  fdi: string;
-  position: [number, number, number];
-  status: ToothStatus;
-  selected: boolean;
-  onSelect: (fdi: string) => void;
-}) {
-  const [hovered, setHovered] = useState(false);
-  useCursor(hovered);
-  const ghost = status === 'missing' && !selected;
-
-  return (
-    <mesh
-      position={position}
-      onClick={(e: ThreeEvent<MouseEvent>) => {
-        e.stopPropagation();
-        onSelect(fdi);
-      }}
-      onPointerOver={(e) => {
-        e.stopPropagation();
-        setHovered(true);
-      }}
-      onPointerOut={() => setHovered(false)}
-    >
-      <boxGeometry args={[0.35, 0.7, 0.35]} />
-      <meshStandardMaterial
-        color={selected ? SELECTED_COLOR : STATUS_COLORS[status]}
-        emissive={selected ? SELECTED_EMISSIVE : '#000000'}
-        emissiveIntensity={selected ? 0.5 : 0}
-        transparent={ghost}
-        opacity={ghost ? 0.35 : 1}
-        roughness={0.35}
-        metalness={0.1}
-      />
-      <Html distanceFactor={8} position={[0, 0.55, 0]} center>
-        <div className="pointer-events-none select-none text-[10px] font-bold text-slate-700">{fdi}</div>
-      </Html>
-    </mesh>
-  );
-}
-
-/** Arcada simplificada (32 piezas FDI individuales): se usa mientras no exista el modelo .glb. */
-function SimpleArch({ teeth, selected, onSelect }: Props) {
-  const positions = useMemo(() => {
-    const pos: Record<string, [number, number, number]> = {};
-    UPPER_FDI.forEach((fdi, i) => (pos[String(fdi)] = [(i - 7.5) * 0.55, 1.2, 0]));
-    LOWER_FDI.forEach((fdi, i) => (pos[String(fdi)] = [(i - 7.5) * 0.55, -1.2, 0]));
-    return pos;
-  }, []);
-
-  return (
-    <group>
-      {Object.keys(positions).map((fdi) => (
-        <Tooth
-          key={fdi}
-          fdi={fdi}
-          position={positions[fdi]}
-          status={teeth[fdi] ?? 'healthy'}
-          selected={selected === fdi}
-          onSelect={onSelect}
-        />
-      ))}
-    </group>
-  );
-}
-
-/** Si el modelo .glb está dañado o no sirve, se muestra la arcada simplificada en vez de romper el visor. */
-class SceneBoundary extends React.Component<{ fallback: React.ReactNode; children: React.ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-  componentDidCatch(error: Error) {
-    console.warn('[Odontograma 3D] modelo no utilizable, se usa la arcada simplificada:', error.message);
-  }
-  render() {
-    return this.state.failed ? this.props.fallback : this.props.children;
-  }
-}
-
-export default function ClinicalDentalViewer(props: Props) {
-  const model = useModelAvailable(MODEL_URL);
-  const simple = <SimpleArch {...props} />;
-
-  return (
-    <div className="relative h-[460px] w-full overflow-hidden rounded-xl border bg-slate-100">
-      <Canvas camera={{ position: [0, 0.6, 9], fov: 42 }} onPointerMissed={() => props.onSelect(null)}>
-        <ambientLight intensity={0.55} />
-        {/* Luz local: reemplaza a <Environment preset="city" />, que descarga un HDR de un CDN externo */}
-        <hemisphereLight args={['#ffffff', '#cbd5e1', 0.6]} />
-        <directionalLight position={[5, 8, 5]} intensity={1.3} />
-        <directionalLight position={[-4, 2, -3]} intensity={0.35} />
-
-        <Suspense fallback={null}>
-          {model === 'yes' && (
-            <SceneBoundary fallback={simple}>
-              <GlbArch {...props} />
-            </SceneBoundary>
-          )}
-          {model === 'no' && simple}
-        </Suspense>
-
-        <OrbitControls enablePan={false} minDistance={5} maxDistance={14} target={[0, 0, 0]} />
-      </Canvas>
-
-      {model === 'no' && (
-        <div className="pointer-events-none absolute left-3 top-3 rounded-md bg-white/90 px-2.5 py-1 text-[11px] text-slate-500 shadow-sm">
-          Modelo simplificado · agrega <code>public/models/odontograma.glb</code> para ver el modelo anatómico
-        </div>
-      )}
-    </div>
-  );
 }
