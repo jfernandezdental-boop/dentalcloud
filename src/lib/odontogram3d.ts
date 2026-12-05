@@ -91,6 +91,36 @@ export function fdiFromName(name: string): string | null {
   return m && isFdi(m[1]) ? m[1] : null;
 }
 
+/** Tipo anatómico según el segundo dígito FDI: 1-2 incisivos, 3 canino, 4-5 premolares, 6-8 molares. */
+export type ToothKind = 'incisor' | 'canine' | 'premolar' | 'molar';
+
+export function toothKindOf(fdi: string): ToothKind {
+  const n = Number(fdi[1]);
+  if (n <= 2) return 'incisor';
+  if (n === 3) return 'canine';
+  if (n <= 5) return 'premolar';
+  return 'molar';
+}
+
+const TOOTH_NAMES: Record<string, string> = {
+  '1': 'Incisivo central',
+  '2': 'Incisivo lateral',
+  '3': 'Canino',
+  '4': 'Primer premolar',
+  '5': 'Segundo premolar',
+  '6': 'Primer molar',
+  '7': 'Segundo molar',
+  '8': 'Tercer molar',
+};
+
+/** Nombre clínico de la pieza a partir del FDI: "16" → "Primer molar superior derecho". */
+export function toothDescription(fdi: string): string {
+  if (!isFdi(fdi)) return '';
+  const arch = fdi[0] === '1' || fdi[0] === '2' ? 'superior' : 'inferior';
+  const side = fdi[0] === '1' || fdi[0] === '4' ? 'derecho' : 'izquierdo';
+  return `${TOOTH_NAMES[fdi[1]]} ${arch} ${side}`;
+}
+
 /** Ejemplo para la clínica de demostración (nunca se usa en clínicas reales). */
 export const DEMO_TEETH: TeethState = {
   '16': 'caries',
