@@ -37,9 +37,14 @@ const nextConfig = {
   webpack(
     config,
     {
-      dev: dev
+      dev,
+      isServer
     }
   ) {
+    // Los decodificadores WASM de Cornerstone (DICOM) mencionan módulos de Node que no existen en el navegador
+    if (!isServer) {
+      config.resolve.fallback = { ...config.resolve.fallback, fs: false, path: false, crypto: false };
+    }
     if (dev) {
       config.module.rules.push({
         test: /\.(jsx|tsx)$/,
