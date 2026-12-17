@@ -2,6 +2,7 @@
 import { docName } from '@/lib/countries';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Badge from '@/components/ui/Badge';
+import PatientSearchInput from '@/components/PatientSearchInput';
 import Icon from '@/components/ui/AppIcon';
 import Modal from '@/components/ui/Modal';
 import Toast from '@/components/ui/Toast';
@@ -120,14 +121,6 @@ export default function LabModule() {
     void load();
   }, [load]);
 
-  const filteredPatients = useMemo(() => {
-    const q = patientQuery.trim().toLowerCase();
-    if (!q) return patients.slice(0, 40);
-    return patients.filter((p) => p.label.toLowerCase().includes(q)).slice(0, 40);
-  }, [patients, patientQuery]);
-
-  const selectedPatient = patients.find((p) => p.id === form.patientId);
-
   const next = async (id: string) => {
     const current = orders.find((o) => o.id === id);
     if (!current) return;
@@ -155,11 +148,8 @@ export default function LabModule() {
       setToast('Indica el tipo de trabajo');
       return;
     }
-    const patient = patients.find((p) => p.id === form.patientId);
-    if (!patient) {
-      setToast('Paciente no encontrado');
-      return;
-    }
+    // El paciente puede venir de la búsqueda y no estar en la lista precargada.
+    const patient = patients.find((p) => p.id === form.patientId) ?? { label: patientQuery.trim() || 'Paciente' };
 
     setSaving(true);
     try {
@@ -322,31 +312,23 @@ export default function LabModule() {
         <div className="grid gap-3">
           <div>
             <label className="mb-1 block text-sm font-semibold">Paciente *</label>
-            <input
-              className="mb-2 w-full rounded-lg border px-3 py-2 text-sm"
-              placeholder={`Buscar por nombre o ${docName().toLowerCase()}...`}
+            <PatientSearchInput
               value={patientQuery}
-              onChange={(e) => setPatientQuery(e.target.value)}
+              selectedId={form.patientId || null}
+              onTextChange={(t) => {
+                setPatientQuery(t);
+                if (form.patientId) setForm({ ...form, patientId: '' });
+              }}
+              onSelect={(h) => {
+                setPatientQuery(h.full_name);
+                setForm({ ...form, patientId: h.id });
+              }}
             />
-            <select
-              className="w-full rounded-lg border px-3 py-2 text-sm"
-              value={form.patientId}
-              onChange={(e) => setForm({ ...form, patientId: e.target.value })}
-            >
-              <option value="">— Selecciona paciente —</option>
-              {filteredPatients.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
-            {patients.length === 0 ? (
-              <p className="mt-1 text-xs text-destructive">
-                No hay pacientes en la base. Crea uno en Ficha del paciente.
+            {!form.patientId && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                Escribe al menos 2 letras y elige un paciente de la lista.
               </p>
-            ) : selectedPatient ? (
-              <p className="mt-1 text-xs text-muted-foreground">Seleccionado: {selectedPatient.label}</p>
-            ) : null}
+            )}
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <input
