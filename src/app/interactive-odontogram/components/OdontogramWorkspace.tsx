@@ -1,4 +1,5 @@
 'use client';
+import PatientSearchInput from '@/components/PatientSearchInput';
 import { docName } from '@/lib/countries';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -69,6 +70,7 @@ export default function OdontogramWorkspace() {
   const [patients, setPatients] = useState<PatientOpt[]>([]);
   const [patientId, setPatientId] = useState<string>('');
   const [patientQuery, setPatientQuery] = useState('');
+  const [patientTyped, setPatientTyped] = useState(false);
   const [loadingPatient, setLoadingPatient] = useState(false);
 
   const [tool, setTool] = useState<ToolId>('caries');
@@ -438,6 +440,23 @@ export default function OdontogramWorkspace() {
 
       <div className="no-print rounded-xl border border-border bg-card p-4">
         <p className="mb-2 text-sm font-semibold">Paciente *</p>
+        {!demo ? (
+          <PatientSearchInput
+            value={patientTyped ? patientQuery : patients.find((p) => p.id === patientId)?.label || patientQuery}
+            selectedId={patientId || null}
+            placeholder={`Buscar por nombre, ${docName().toLowerCase()} o HC…`}
+            onTextChange={(t) => {
+              setPatientTyped(true);
+              setPatientQuery(t);
+            }}
+            onSelect={(h) => {
+              if (dirty && !window.confirm('Hay cambios sin guardar. ¿Cambiar de paciente?')) return;
+              setPatientTyped(true);
+              setPatientQuery(h.full_name);
+              setPatientId(h.id);
+            }}
+          />
+        ) : (
         <div className="grid gap-2 sm:grid-cols-[1fr_2fr]">
           <input
             className="rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus:border-primary"
@@ -461,6 +480,7 @@ export default function OdontogramWorkspace() {
             ))}
           </select>
         </div>
+        )}
         {!patientId && (
           <p className="mt-2 text-xs text-muted-foreground">
             Elige un paciente para editar. Los nuevos aparecen con el odontograma vacío.
