@@ -49,7 +49,7 @@ export default function AgendaWorkspace() {
     const doc = doctors.find((d) => d.id === payload.doctorId);
     const created: Cita = {
       id: `cita-${String(list.length + 1).padStart(3, '0')}`,
-      patientId: payload.patientId,
+      patientId: payload.patientId ?? '',
       patient: payload.patientName,
       doctorId: payload.doctorId,
       doctor: doc ? doc.name : 'Sin asignar',

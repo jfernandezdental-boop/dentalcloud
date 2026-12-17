@@ -1,17 +1,22 @@
 'use client';
 import { matchesQuery } from '@/lib/searchText';
 import { docName } from '@/lib/countries';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import Modal from '@/components/ui/Modal';
 import Icon from '@/components/ui/AppIcon';
 import Toggle from '@/components/ui/Toggle';
+import PatientSearchInput from '@/components/PatientSearchInput';
+import type { PatientHit } from '@/lib/searchPatients';
 import { FieldError, RequiredMark, RequiredLegend, inputClass, ariaFor } from '@/components/ui/FormField';
 import { todayISO } from '@/lib/validators';
 
 export interface NewCitaPayload {
-  patientId: string;
+  /** null cuando se agenda como visitante (sin ficha de paciente). */
+  patientId: string | null;
   patientName: string;
+  guestPhone: string;
+  guestCedula: string;
   doctorId: string;
   date: string;
   start: string;
@@ -55,14 +60,17 @@ export default function NewAppointmentModal({
 }: NewAppointmentModalProps) {
   const [reminder, setReminder] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [pq, setPq] = useState('');
-  const [showList, setShowList] = useState(false);
+  const [pName, setPName] = useState('');
+  const [gPhone, setGPhone] = useState('');
+  const [gCedula, setGCedula] = useState('');
   const {
     register,
     handleSubmit,
     reset,
     watch,
     setValue,
+    setError,
+    clearErrors,
     formState: { errors },
   } = useForm<FormValues>({
     mode: 'onTouched',
@@ -81,13 +89,6 @@ export default function NewAppointmentModal({
   const duration = watch('duration');
   const patientId = watch('patientId');
 
-  const filteredPatients = useMemo(
-    () => patients.filter((p) => matchesQuery(pq, p.name, p.cedula)),
-    [pq, patients],
-  );
-
-  const selectedPatient = patients.find((p) => p.id === patientId);
-
   useEffect(() => {
     if (open) {
       reset({
@@ -102,19 +103,46 @@ export default function NewAppointmentModal({
       });
       setReminder(true);
       setSaving(false);
-      setPq('');
-      setShowList(false);
+      const pre = patients.find((x) => x.id === defaults.patientId);
+      setPName(pre?.name || '');
+      setGPhone('');
+      setGCedula(pre?.cedula || '');
     }
   }, [open, defaults, reset]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const handlePick = (hit: PatientHit) => {
+    setValue('patientId', hit.id, { shouldValidate: true });
+    clearErrors('patientId');
+    setPName(hit.full_name);
+    setGCedula(hit.cedula || '');
+    setGPhone(hit.phone || '');
+  };
+
+  // Si se edita el nombre a mano se desvincula el paciente para no asociar mal.
+  const handleTyping = (text: string) => {
+    setPName(text);
+    if (patientId) {
+      setValue('patientId', '');
+      setGCedula('');
+      setGPhone('');
+    }
+    clearErrors('patientId');
+  };
+
   const submit = (v: FormValues) => {
+    const guest = !v.patientId;
+    if (guest && pName.trim().length < 3) {
+      setError('patientId', { type: 'validate', message: 'Elige un paciente de la lista o escribe el nombre del visitante' });
+      return;
+    }
     setSaving(true);
-    const patient = patients.find((p) => p.id === v.patientId);
     setTimeout(() => {
       Promise.resolve(
         onCreate({
-          patientId: v.patientId,
-          patientName: patient ? patient.name : 'Paciente',
+          patientId: v.patientId || null,
+          patientName: pName.trim() || 'Paciente',
+          guestPhone: gPhone.trim(),
+          guestCedula: gCedula.trim(),
           doctorId: v.doctorId,
           date: v.date,
           start: v.start,
@@ -152,7 +180,7 @@ export default function NewAppointmentModal({
           <button
             form="new-cita-form"
             type="submit"
-            disabled={saving || patients.length === 0 || doctors.length === 0}
+            disabled={saving || doctors.length === 0}
             className="inline-flex min-w-[150px] items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-all hover:opacity-90 active:scale-95 disabled:opacity-70"
           >
             {saving ? (
@@ -172,61 +200,59 @@ export default function NewAppointmentModal({
           <RequiredLegend />
         </div>
 
-        {patients.length === 0 && (
-          <div className="sm:col-span-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning">
-            No hay pacientes registrados en esta clínica. Crea uno desde Ficha de paciente.
-          </div>
-        )}
-
-        <div className="sm:col-span-2 relative">
+        <div className="sm:col-span-2">
           <label htmlFor="patientSearch" className="mb-1.5 block text-sm font-semibold">
             Paciente
             <RequiredMark />
           </label>
-          <input
+          <PatientSearchInput
             id="patientSearch"
+            value={pName}
+            selectedId={patientId || null}
+            onTextChange={handleTyping}
+            onSelect={handlePick}
+            hasError={!!errors.patientId}
+            allowGuest
+          />
+          <input type="hidden" {...register('patientId')} />
+          <p className="mt-1 text-xs text-muted-foreground">
+            {patientId
+              ? 'Cita vinculada a la ficha del paciente.'
+              : 'Si no aparece en la lista, puedes agendar igual como visitante escribiendo su nombre.'}
+          </p>
+          <FieldError id="patientId" message={errors.patientId?.message} />
+        </div>
+
+        <div>
+          <label htmlFor="guestCedula" className="mb-1.5 block text-sm font-semibold">
+            {docName()}
+          </label>
+          <input
+            id="guestCedula"
             type="text"
-            className={inputClass(!!errors.patientId)}
-            placeholder={`Escribe nombre o ${docName().toLowerCase()} para buscar…`}
-            value={
-              selectedPatient
-                ? `${selectedPatient.name}${selectedPatient.cedula ? ` — ${docName()} ${selectedPatient.cedula}` : ''}`
-                : pq
-            }
-            onChange={(e) => {
-              setPq(e.target.value);
-              setValue('patientId', '');
-              setShowList(true);
-            }}
-            onFocus={() => setShowList(true)}
+            inputMode="text"
+            className={inputClass(false)}
+            value={gCedula}
+            onChange={(e) => setGCedula(e.target.value)}
+            readOnly={!!patientId}
+            placeholder="Opcional"
             autoComplete="off"
           />
-          <input type="hidden" {...register('patientId', { required: 'Selecciona un paciente de la lista' })} />
-          {showList && (
-            <ul className="absolute z-20 mt-1 max-h-48 w-full overflow-y-auto rounded-lg border border-input bg-card shadow-lg">
-              {filteredPatients.length === 0 ? (
-                <li className="px-3 py-2 text-sm text-muted-foreground">Ningún paciente coincide</li>
-              ) : (
-                filteredPatients.map((p) => (
-                  <li key={p.id}>
-                    <button
-                      type="button"
-                      className="w-full px-3 py-2 text-left text-sm hover:bg-muted"
-                      onClick={() => {
-                        setValue('patientId', p.id, { shouldValidate: true });
-                        setPq('');
-                        setShowList(false);
-                      }}
-                    >
-                      {p.name}
-                      {p.cedula ? ` — ${docName()} ${p.cedula}` : ''}
-                    </button>
-                  </li>
-                ))
-              )}
-            </ul>
-          )}
-          <FieldError id="patientId" message={errors.patientId?.message} />
+        </div>
+
+        <div>
+          <label htmlFor="guestPhone" className="mb-1.5 block text-sm font-semibold">
+            Teléfono
+          </label>
+          <input
+            id="guestPhone"
+            type="tel"
+            className={inputClass(false)}
+            value={gPhone}
+            onChange={(e) => setGPhone(e.target.value)}
+            placeholder="Opcional"
+            autoComplete="off"
+          />
         </div>
 
         <div>

@@ -23,7 +23,8 @@ import type { ViewMode } from './AgendaWorkspace';
  */
 type Row = {
   id: string;
-  patient_id: string;
+  patient_id: string | null;
+  guest_name: string | null;
   doctor_id: string;
   date: string;
   start_time: string;
@@ -55,8 +56,8 @@ const toMin = (t: string) => {
 const toIso = (d: Date) => d.toLocaleDateString('en-CA');
 const toCita = (r: Row): Cita => ({
   id: r.id,
-  patientId: r.patient_id,
-  patient: r.patients ? `${r.patients.first_name} ${r.patients.last_name}`.trim() : 'Paciente',
+  patientId: r.patient_id ?? '',
+  patient: r.patients ? `${r.patients.first_name} ${r.patients.last_name}`.trim() : r.guest_name ? `${r.guest_name} (visitante)` : 'Paciente',
   doctorId: r.doctor_id,
   doctor: r.doctors?.full_name || 'Sin asignar',
   date: r.date,
@@ -100,7 +101,7 @@ export default function RealAgendaWorkspace() {
     let q = getSupabase()
       .from('appointments')
       .select(
-        'id, patient_id, doctor_id, date, start_time, duration_min, procedure, chair, status, notes, patients(first_name, last_name), doctors(full_name)',
+        'id, patient_id, guest_name, doctor_id, date, start_time, duration_min, procedure, chair, status, notes, patients(first_name, last_name), doctors(full_name)',
       )
       .gte('date', range.from)
       .lte('date', range.to)
@@ -207,6 +208,9 @@ export default function RealAgendaWorkspace() {
     const { error } = await sb.from('appointments').insert({
       clinic_id: clinicId,
       patient_id: p.patientId,
+      guest_name: p.patientId ? null : p.patientName,
+      guest_phone: p.patientId ? null : p.guestPhone || null,
+      guest_cedula: p.patientId ? null : p.guestCedula || null,
       doctor_id: p.doctorId,
       date: p.date,
       start_time: p.start,
